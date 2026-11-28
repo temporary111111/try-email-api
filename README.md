@@ -126,11 +126,13 @@ npm run setup
 npm run search -- "latest chatgpt verification code"
 ```
 
-Step 3 can also run non-interactively (useful for scripts):
+Step 3 can also run non-interactively (useful for scripts). The token contains `!`, `*` and `$`, which shells mangle on the command line — so put it in a file:
 
 ```bash
-npm run setup -- --token "M.C502_..."
+npm run setup -- --token-file token.txt
 ```
+
+> Interactive pasting (`npm run setup`) is the safest option and the one to use by hand.
 
 **Already have `.env`?** Then steps 1–2 are all you need — the token is already inside it.
 
