@@ -1,6 +1,6 @@
 import http from "node:http";
 import { URL } from "node:url";
-import { createApp, type DevicePrompt } from "./app.js";
+import { createApp } from "./app.js";
 import { OAuthClient } from "./auth/oauth.js";
 import { parseWhen } from "./config.js";
 import { parseIntent } from "./core/query.js";
@@ -73,14 +73,23 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const kind = ((body.transport as TransportKind) ?? q.get("transport") ?? app.config.transport) as TransportKind;
       const oauth = new OAuthClient(app.config, kind);
-      let resolvePrompt!: (info: DevicePrompt) => void;
-      const prompt = new Promise<DevicePrompt>((resolve) => {
-        resolvePrompt = resolve;
+
+      // Browser + PKCE flow: we hand back a URL immediately and keep the
+      // listener running until the browser redirects back with the code.
+      let resolveUrl!: (url: string) => void;
+      const urlReady = new Promise<string>((resolve) => {
+        resolveUrl = resolve;
       });
-      const login = oauth.login((info) => resolvePrompt(info));
+      const login = oauth.loginBrowser({ onUrl: (url) => resolveUrl(url) });
       login.catch(() => undefined);
-      const info = await prompt;
-      send(res, 200, { ok: true, transport: kind, ...info });
+
+      const authUrl = await urlReady;
+      send(res, 200, {
+        ok: true,
+        transport: kind,
+        verificationUri: authUrl,
+        message: "Open this URL in a browser to sign in. The token is saved automatically.",
+      });
       return;
     }
 

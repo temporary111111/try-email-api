@@ -33,6 +33,18 @@ export function createApp(
   const oauth = new OAuthClient(config, transportKind as OAuthMode);
   const autoLogin = options.autoLogin ?? false;
 
+  /**
+   * An interactive browser sign-in only makes sense when there is a human at
+   * a terminal. In CI, cron jobs, MCP servers or headless servers there is
+   * nobody to click the link — so we fail fast with a clear message instead
+   * of hanging for 15 minutes.
+   *
+   * The permanent credential (`MAIL_REFRESH_TOKEN`) is the headless path.
+   */
+  const interactive =
+    process.env.MAIL_ALLOW_INTERACTIVE_LOGIN === "true" ||
+    (Boolean(process.stdin.isTTY) && process.env.CI !== "true");
+
   const onPrompt =
     options.onPrompt ??
     ((info: DevicePrompt) => {
@@ -44,9 +56,12 @@ export function createApp(
       return await oauth.getToken();
     } catch (err) {
       if (!(err instanceof AuthNeededError)) throw err;
-      if (!autoLogin) {
+      if (!autoLogin || !interactive) {
         throw new AuthNeededError(
-          "Not signed in. Run `npm run auth` (or POST /auth/login for the HTTP API) first.",
+          "Not signed in. Set MAIL_REFRESH_TOKEN in .env (permanent credential), or run `npm run setup` once.",
+          interactive
+            ? "Run `npm run auth` and complete the browser sign-in."
+            : "No interactive terminal detected, so the browser sign-in was skipped.",
         );
       }
       const tokens = await oauth.loginBrowser({

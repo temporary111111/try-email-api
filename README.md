@@ -92,6 +92,17 @@ From then on the tool needs **no login, no browser, no token file** — it excha
 
 **Keeping the newest token.** Microsoft does not invalidate an old refresh token when it is redeemed, so the value in `.env` keeps working. The tool still writes the rotated token to `.cache/tokens.json` — if you want the newest one in `.env`, re-run `npm run token -- --env` and replace the line.
 
+### Headless / CI / servers
+
+The tool never opens a browser on its own when there is no human to click it:
+
+| Environment | Behaviour |
+| ----------- | --------- |
+| Terminal (TTY) | If no credential exists, it prints a sign-in URL and waits. |
+| **No TTY** (CI, cron, MCP client, Docker, scheduled task) | Fails **immediately** with `Not signed in. Set MAIL_REFRESH_TOKEN in .env…` — it does **not** hang. |
+
+So on a server, `MAIL_REFRESH_TOKEN` is not optional — it is the only way in. Set `MAIL_ALLOW_INTERACTIVE_LOGIN=true` only if you really want the browser fallback in a non-TTY context.
+
 ## 4. Use it
 
 ### Setting up a NEW device (fresh clone)
@@ -171,8 +182,7 @@ npm run serve
 | ------ | ----- | ----------- |
 | GET  | `/health` | transport + sign-in status |
 | GET  | `/auth/status` | account details |
-| POST | `/auth/login` | starts a browser sign-in, returns the URL |
-| GET  | `/messages?limit=10&from=&subject=&q=&since=2h&unread=true` | latest messages |
+| POST | `/auth/login` | starts a browser sign-in, returns the URL || GET  | `/messages?limit=10&from=&subject=&q=&since=2h&unread=true` | latest messages |
 | GET  | `/code?provider=chatgpt&q=&since=1h` | latest verification code |
 | POST | `/search` `{"query":"latest chatgpt verification code"}` | natural-language request |
 
